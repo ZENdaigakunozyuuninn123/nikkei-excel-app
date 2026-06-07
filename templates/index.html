@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日経平均 Excel自動出力</title>
+<style>
+  :root {
+    --primary: #1F3864;
+    --accent:  #1F6FBF;
+    --green:   #00B050;
+    --red:     #C00000;
+    --bg:      #F0F4F8;
+    --card:    #FFFFFF;
+    --border:  #D6E4F0;
+    --sub:     #6b7280;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: #1a1a2e; }
+
+  header {
+    background: linear-gradient(135deg, var(--primary), #2a5298);
+    color: #fff; padding: 22px 40px;
+    display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+  }
+  header .logo { font-size: 30px; }
+  header h1 { font-size: 20px; font-weight: 700; }
+  header p  { font-size: 12px; opacity: .8; margin-top: 2px; }
+
+  .container { max-width: 1060px; margin: 0 auto; padding: 28px 20px; }
+
+  .demo-banner {
+    background: #fffbe6; border: 1px solid #f0c040;
+    border-left: 5px solid #f59e0b; border-radius: 8px;
+    padding: 11px 16px; margin-bottom: 20px;
+    font-size: 13px; color: #7c5e00;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* 期間 + ダウンロード */
+  .controls {
+    background: var(--card); border-radius: 12px;
+    padding: 18px 24px; border: 1px solid var(--border);
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+    box-shadow: 0 1px 5px rgba(31,56,100,0.07);
+  }
+  .controls label { font-weight: 700; font-size: 14px; color: var(--primary); }
+  .period-btns { display: flex; gap: 8px; }
+  .period-btn {
+    padding: 7px 16px; border-radius: 8px;
+    border: 2px solid var(--border); background: #fff;
+    font-size: 13px; font-weight: 600; color: var(--sub);
+    text-decoration: none; transition: all .15s;
+  }
+  .period-btn.active, .period-btn:hover {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .dl-btn {
+    margin-left: auto; padding: 9px 24px;
+    background: linear-gradient(135deg, #00B050, #009040);
+    color: #fff; border-radius: 10px; font-size: 14px; font-weight: 700;
+    text-decoration: none; display: flex; align-items: center; gap: 7px;
+    box-shadow: 0 3px 10px rgba(0,176,80,0.28);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .dl-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,176,80,0.38); }
+
+  /* KPI */
+  .kpi-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 20px; }
+  .kpi {
+    background: var(--card); border-radius: 12px;
+    padding: 16px 18px; border: 1px solid var(--border);
+    box-shadow: 0 1px 5px rgba(31,56,100,0.06);
+  }
+  .kpi .lbl { font-size: 11px; color: var(--sub); margin-bottom: 5px; font-weight: 500; }
+  .kpi .val { font-size: 21px; font-weight: 700; color: var(--primary); }
+  .kpi .val.up   { color: var(--red); }
+  .kpi .val.down { color: var(--green); }
+
+  /* チャート */
+  .card {
+    background: var(--card); border-radius: 12px;
+    padding: 22px 26px; border: 1px solid var(--border);
+    margin-bottom: 20px; box-shadow: 0 1px 5px rgba(31,56,100,0.06);
+  }
+  .card h2 { font-size: 14px; color: var(--primary); font-weight: 700; margin-bottom: 14px; }
+  .chart-img { width: 100%; border-radius: 8px; display: block; }
+
+  /* テーブル */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    background: var(--primary); color: #fff;
+    padding: 9px 13px; text-align: center;
+    font-size: 12px; font-weight: 600;
+  }
+  td { padding: 8px 13px; text-align: right; border-bottom: 1px solid var(--border); }
+  td:first-child { text-align: center; color: var(--sub); }
+  tr:nth-child(even) td { background: #f7fafd; }
+  tr:hover td { background: #EBF3FB; }
+  .up   { color: var(--red); font-weight: 600; }
+  .down { color: var(--green); font-weight: 600; }
+
+  footer {
+    text-align: center; padding: 24px;
+    font-size: 12px; color: var(--sub);
+  }
+
+  @media(max-width:680px) {
+    .kpi-row { grid-template-columns: repeat(2,1fr); }
+    .controls { flex-direction: column; align-items: flex-start; }
+    .dl-btn { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📊</div>
+  <div>
+    <h1>日経平均株価 Excel自動出力ツール</h1>
+    <p>株価データを取得して、グラフ付きExcelファイルをワンクリックでダウンロード</p>
+  </div>
+</header>
+
+<div class="container">
+
+  {% if is_demo %}
+  <div class="demo-banner">
+    ⚠️ <strong>デモモード：</strong>現在はデモデータを表示しています。本番サーバーにデプロイすると実際の日経平均データが取得できます。
+  </div>
+  {% endif %}
+
+  <div class="controls">
+    <label>取得期間：</label>
+    <div class="period-btns">
+      {% for days, label in [(30,'1ヶ月'),(90,'3ヶ月'),(180,'6ヶ月'),(365,'1年')] %}
+      <a href="/period/{{ days }}"
+         class="period-btn {% if period == days %}active{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    <a class="dl-btn" href="/download/{{ period }}">📥 Excelをダウンロード</a>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="lbl">最新終値（{{ stats.latest_date }}）</div>
+      <div class="val">¥{{ stats.latest_close }}</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">期間騰落率（{{ period }}日）</div>
+      <div class="val {% if stats.change_pos %}up{% else %}down{% endif %}">
+        {{ stats.change_pct }}%
+      </div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">期間高値</div>
+      <div class="val">¥{{ stats.period_high }}</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">期間安値</div>
+      <div class="val">¥{{ stats.period_low }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📈 終値チャート（直近{{ period }}日）</h2>
+    <img class="chart-img" src="data:image/png;base64,{{ chart_b64 }}" alt="日経平均チャート">
+  </div>
+
+  <div class="card">
+    <h2>📋 直近10営業日データ</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>日付</th><th>始値</th><th>高値</th><th>安値</th>
+          <th>終値</th><th>出来高</th><th>前日比(%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in table %}
+        <tr>
+          <td>{{ r.date }}</td>
+          <td>¥{{ r.open }}</td>
+          <td>¥{{ r.high }}</td>
+          <td>¥{{ r.low }}</td>
+          <td><strong>¥{{ r.close }}</strong></td>
+          <td>{{ r.vol }}</td>
+          <td class="{% if r.chg_pos == true %}up{% elif r.chg_pos == false %}down{% endif %}">
+            {{ r.chg }}{% if r.chg != '-' %}%{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>
+  &copy; 2026 日経平均Excel自動出力ツール &nbsp;|&nbsp;
+  データソース: Yahoo Finance &nbsp;|&nbsp;
+  生成日時: {{ stats.latest_date }}
+</footer>
+
+</body>
+</html>
